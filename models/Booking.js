@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
 const BookingSchema = new Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   client_name: {
     type: String,
     required: true,
@@ -40,7 +41,7 @@ const BookingSchema = new Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'complete', 'approve', 'decline'],
+    enum: ['pending', 'completed', 'approved', 'declined'],
     default: 'pending',
   },
 }, {

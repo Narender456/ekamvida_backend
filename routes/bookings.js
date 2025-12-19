@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const bookingController = require('../controllers/bookingController');
+require('dotenv').config();
 
 // Create a new booking
 router.post('/', bookingController.createBooking);

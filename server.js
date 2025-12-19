@@ -23,9 +23,19 @@ require('dotenv').config();
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const bookingRoutes = require('./routes/bookings'); // Import booking routes
+const NewBookingRoutes = require('./routes/userBooking'); // Import booking routes
 const createBookingRoutes = require('./routes/createBooking');
 const registrationRoutes = require('./routes/registration');
+const userregistrationRoutes = require('./routes/UserRegistrations');
 const queryRoutes = require('./routes/queryRoutes');
+const UserBookingRoutes = require('./routes/userCreateBooking');
+const subscriberRoutes = require('./routes/Subscriber'); // Adjust path as needed
+const pricingRoutes = require('./routes/pricing');
+const subscriptionsRoutes = require('./routes/subscriptions'); // path may vary
+const userSubscriptionRoutes = require('./routes/userSubscription'); // path may vary
+// const AdminRoutes = require('./routes/Admin');
+
+
 
 
 
@@ -39,8 +49,8 @@ app.use(bodyParser.json());
 // CORS configuration
 // Update the CORS configuration at the top of server.js
 app.use(cors({
-    origin: ['http://localhost:3000', 'http://localhost:3001'],
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    origin: ['http://localhost:3000', 'http://localhost:3001', 'https://ekamvida.infoorangetech.com', 'https://ekamadmin.infoorangetech.com'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], // Add PATCH to allowed methods
     allowedHeaders: ['Content-Type', 'Authorization'], // Added Authorization header
     credentials: true
 }));
@@ -116,16 +126,17 @@ app.get('/api/profile', authenticate, (req, res) => {
         firstName: req.user.firstName,
         lastName: req.user.lastName,
         email: req.user.email,
+        phone: req.user.phone,
     });
 })
   
 // Update Profile Route
 app.put('/api/profile', authenticate, async (req, res) => {
-    const { firstName, lastName, email } = req.body;
+    const { firstName, lastName, email, phone } = req.body;
     
     try {
         // Validate input
-        if (!firstName || !lastName || !email) {
+        if (!firstName || !lastName || !email || !phone ) {
             return res.status(400).json({ 
                 error: 'First name, last name, and email are required' 
             });
@@ -148,7 +159,8 @@ app.put('/api/profile', authenticate, async (req, res) => {
             { 
                 firstName, 
                 lastName, 
-                email 
+                email,
+                phone
             },
             { 
                 new: true, 
@@ -273,10 +285,10 @@ app.get('/api/users', async (req, res) => {
   
   // API Endpoint: Create a new user
   app.post('/api/users', async (req, res) => {
-    const { firstName, lastName, email } = req.body;
+    const { firstName, lastName, email, phone } = req.body;
   
     try {
-      const user = new User({ firstName, lastName, email });
+      const user = new User({ firstName, lastName, email, phone });
       await user.save();
       res.status(201).json(user);
     } catch (error) {
@@ -284,6 +296,31 @@ app.get('/api/users', async (req, res) => {
       res.status(400).json({ error: 'Failed to create user' });
     }
   });
+
+
+  // API Endpoint: Update user details
+app.put('/api/users/:id', async (req, res) => {
+    const { id } = req.params;
+    const { firstName, lastName, email, phone } = req.body;
+  
+    try {
+      const updatedUser = await User.findByIdAndUpdate(
+        id,
+        { firstName, lastName, email, phone },
+        { new: true, runValidators: true }
+      );
+  
+      if (!updatedUser) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+  
+      res.json(updatedUser);
+    } catch (error) {
+      console.error('Error updating user:', error);
+      res.status(400).json({ error: 'Failed to update user' });
+    }
+  });
+  
 // Register Route (with password hashing)
 // Register Route
 app.post('/api/register', async (req, res) => {
@@ -313,10 +350,14 @@ app.post('/api/login', async (req, res) => {
     try {
         const user = await User.findOne({ email });
         if (!user) {
+            console.error('User not found:', email);
             return res.status(400).json({ error: 'Invalid email or password' });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        // Use the schema's comparePassword method
+        const isMatch = await user.comparePassword(password);
+        console.log('Password match result:', isMatch);
+
         if (!isMatch) {
             return res.status(400).json({ error: 'Invalid email or password' });
         }
@@ -328,6 +369,8 @@ app.post('/api/login', async (req, res) => {
         res.status(500).json({ error: 'An unexpected error occurred. Please try again later.' });
     }
 });
+
+
 
 
 // Forgot Password Route
@@ -397,9 +440,8 @@ app.post('/api/reset-password/:token', async (req, res) => {
             return res.status(400).json({ error: 'New password must be at least 6 characters long' });
         }
 
-        // Hash and save the new password
-        const salt = await bcrypt.genSalt(10);
-        user.password = await bcrypt.hash(newPassword, salt);
+        // Set the new password - the pre-save hook will handle the hashing
+        user.password = newPassword;
 
         // Clear reset token and expiry
         user.resetPasswordToken = undefined;
@@ -415,6 +457,7 @@ app.post('/api/reset-password/:token', async (req, res) => {
 });
 
 // In your Express routes
+
 app.get('/api/testimonials', async (req, res) => {
     try {
       const testimonials = await Testimonial.find();
@@ -439,7 +482,6 @@ app.get('/api/testimonials', async (req, res) => {
       res.status(400).json({ message: 'Error adding testimonial', error });
     }
   });
-  
 
 
 
@@ -456,9 +498,20 @@ app.use('/api/events', eventRoutes);
 app.use('/api/posts', postRoutes); // Use the post routes
 app.use('/api/upload', uploadRoutes); // Add the upload route
 app.use('/api/bookings', bookingRoutes); // Mount booking routes
+app.use('/api/user/bookings', NewBookingRoutes); // Mount booking routes
 app.use('/api/book-class', createBookingRoutes);
 app.use('/api/registrations', registrationRoutes);
+app.use('/api/user/registrations', userregistrationRoutes);
 app.use('/api/submit-query', queryRoutes);
+app.use('/api', subscriberRoutes);
+app.use('/api/user/book-class', UserBookingRoutes);
+app.use('/api/pricing', pricingRoutes);
+app.use('/api/subscriptions', subscriptionsRoutes);
+app.use('/api/userSubscription', userSubscriptionRoutes); // Add the new user subscription routes
+
+
+// app.use('/', AdminRoutes);
+
 
 app.use(errorHandler);
 

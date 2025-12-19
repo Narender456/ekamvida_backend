@@ -3,6 +3,7 @@ const router = express.Router();
 const TimeSlot = require('../models/TimeSlot');
 
 // Get all time slots, with optional filters for date and timezone
+// Get all time slots with booking information
 router.get('/', async (req, res) => {
   try {
     const { date, timezone } = req.query;
@@ -16,12 +17,22 @@ router.get('/', async (req, res) => {
       query.timezone = timezone;
     }
 
-    const timeSlots = await TimeSlot.find(query);
-    res.json(timeSlots);
+    const timeSlots = await TimeSlot.find(query)
+      .populate('bookings.userId', 'name email') // Assuming User model has these fields
+      .select('+bookings');
+
+    const formattedTimeSlots = timeSlots.map(slot => ({
+      ...slot.toObject(),
+      isFullyBooked: slot.currentBookings >= slot.maxBookings,
+      availableSpots: Math.max(0, slot.maxBookings - slot.currentBookings)
+    }));
+
+    res.json(formattedTimeSlots);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 });
+
 
 // Get a specific time slot by ID
 router.get('/:id', async (req, res) => {
@@ -36,12 +47,13 @@ router.get('/:id', async (req, res) => {
 
 // Create a new time slot
 router.post('/', async (req, res) => {
-  const { date, time, timezone, isAvailable } = req.body;
+  const { date, time, timezone, maxBookings } = req.body;
   const timeSlot = new TimeSlot({
     date: new Date(date),
     time,
     timezone,
-    isAvailable,
+    maxBookings: maxBookings || 10, // Default to 1 if not specified
+    currentBookings: 0
   });
 
   try {
@@ -53,17 +65,28 @@ router.post('/', async (req, res) => {
 });
 
 // Update a time slot by ID
+// Update time slot (including max bookings)
 router.put('/:id', async (req, res) => {
   try {
-    const { date, time, timezone, isAvailable } = req.body;
+    const { date, time, timezone, maxBookings } = req.body;
     const timeSlot = await TimeSlot.findById(req.params.id);
 
-    if (!timeSlot) return res.status(404).json({ message: 'TimeSlot not found' });
+    if (!timeSlot) {
+      return res.status(404).json({ message: 'TimeSlot not found' });
+    }
 
     if (date) timeSlot.date = new Date(date);
     if (time) timeSlot.time = time;
     if (timezone) timeSlot.timezone = timezone;
-    if (isAvailable !== undefined) timeSlot.isAvailable = isAvailable;
+    if (maxBookings) {
+      // Ensure new maxBookings is not less than current bookings
+      if (maxBookings < timeSlot.currentBookings) {
+        return res.status(400).json({ 
+          message: 'New maximum bookings cannot be less than current bookings' 
+        });
+      }
+      timeSlot.maxBookings = maxBookings;
+    }
 
     const updatedTimeSlot = await timeSlot.save();
     res.json(updatedTimeSlot);
@@ -72,7 +95,6 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// Delete a time slot by ID
 // Delete a time slot by ID
 router.delete('/:id', async (req, res) => {
   try {

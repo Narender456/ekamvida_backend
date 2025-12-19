@@ -31,6 +31,16 @@ const userSchema = new mongoose.Schema({
   resetPasswordExpires: {
     type: Date,
   },
+  phone: {
+    type: String,
+    trim: true,
+    validate: {
+      validator: function(v) {
+        return !v || /^\d{6,15}$/.test(v); // Optional but must be 10 digits if provided
+      },
+      message: props => `${props.value} is not a valid 10-digit phone number!`
+    }
+  }
 }, {
   timestamps: true,  // Adds createdAt and updatedAt fields
 });

@@ -1,6 +1,6 @@
+// models/Schedule.js
 const mongoose = require('mongoose');
 
-// Define the Schedule schema
 const scheduleSchema = new mongoose.Schema({
     date: {
         type: Date,
@@ -31,10 +31,22 @@ const scheduleSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Instructor',
         required: true,
+    },
+    bookingLimit: {
+        type: Number,
+        required: true,
+        default: 10 // Default limit of 10 bookings per schedule
+    },
+    currentBookings: {
+        type: Number,
+        default: 0
     }
 });
 
-// Create and export the Schedule model
+// Add a method to check if schedule is full
+scheduleSchema.methods.isBookingLimitReached = function() {
+    return this.currentBookings >= this.bookingLimit;
+};
+
 const Schedule = mongoose.model('Schedule', scheduleSchema);
 module.exports = Schedule;
-

@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 
 const createBookingSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     clientDetails: {
         name: { type: String, required: true },
         email: { type: String, required: true },

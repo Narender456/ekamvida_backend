@@ -12,6 +12,23 @@ router.get('/', async (req, res) => {
     }
 });
 
+// First, add this route to your schedules.js route file
+router.get('/:id', async (req, res) => {
+    try {
+        const schedule = await Schedule.findById(req.params.id)
+            .populate('service')
+            .populate('instructor');
+            
+        if (!schedule) {
+            return res.status(404).json({ message: 'Schedule not found' });
+        }
+        
+        res.json(schedule);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // Create a new schedule
 router.post('/', async (req, res) => {
     const { date, day, start_time, end_time, timezone, service, instructor } = req.body;
